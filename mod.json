@@ -1,10 +1,11 @@
 {
   "id": "social_toast_management",
   "name": "Social Toast Management",
-  "description": "What the mod does, in one line.",
-  "version": "0.1.0",
-  "author": "Ricardo-Bertolotti",
+  "description": "Friend online/offline and joined/left toasts where you want them, any size, for every player.",
+  "version": "1.0.0",
+  "author": "RB7",
   "api": "1.7",
   "entry": "Main",
-  "uses": []
+  "uses": ["extends"],
+  "drh": "20"
 }
