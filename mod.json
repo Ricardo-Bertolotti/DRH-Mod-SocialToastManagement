@@ -1,0 +1,10 @@
+{
+  "id": "social_toast_management",
+  "name": "Social Toast Management",
+  "description": "What the mod does, in one line.",
+  "version": "0.1.0",
+  "author": "Ricardo-Bertolotti",
+  "api": "1.7",
+  "entry": "Main",
+  "uses": []
+}
