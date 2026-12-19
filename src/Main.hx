@@ -17,6 +17,7 @@ import openfl.display.DisplayObject;
 import openfl.display.DisplayObjectContainer;
 import openfl.display.InteractiveObject;
 import openfl.display.Sprite;
+import openfl.events.DataEvent;
 import openfl.events.Event;
 import openfl.events.MouseEvent;
 import openfl.geom.Point;
@@ -32,6 +33,17 @@ import openfl.geom.Point;
  * read from the game's own events (`eventManager`) and objects, all public: that is why it is `extends`.
  */
 class Main extends Mod {
+	/**
+	 * This mod's contract with other mods (Popup Hider), kept as is in later versions. On the game's
+	 * `eventManager`, another mod sends HIDE_EVENT as an `openfl.events.DataEvent` whose `data` lists the
+	 * kinds of toast not to show, comma-separated: `friends` (online/offline), `joins` (joined/left); ""
+	 * for none. This mod sends READY_EVENT (a plain Event) when it starts, so a mod that started first
+	 * can send its list again.
+	 */
+	public static inline final HIDE_EVENT = "social_toast_management:hide";
+
+	public static inline final READY_EVENT = "social_toast_management:ready";
+
 	/** The dungeon screens' layer, where the game adds its toasts. */
 	static inline var SCREENS_LAYER = 50;
 
@@ -112,6 +124,11 @@ class Main extends Mod {
 
 	var onDungeonListener:Event->Void;
 
+	var onHideListener:Event->Void;
+
+	/** The kinds another mod asked not to show (HIDE_EVENT). */
+	var hiddenKinds:String = "";
+
 	override public function init(ctx:Context):Void {
 		this.ctx = ctx;
 		hideOnline = ctx.settings.flag("hideOnline", "Hide online/offline", "Friend is now online/offline toasts.", false);
@@ -185,6 +202,16 @@ class Main extends Mod {
 		game.eventManager.addEventListener("CHAT_LOG_EVENT", onChatLogListener);
 		game.eventManager.addEventListener("FRIEND_STATUS_EVENT", onFriendListener);
 		game.eventManager.addEventListener("FRIEND_DUNGEON_STATUS_EVENT", onDungeonListener);
+		onHideListener = function(event:Event) {
+			var asked = Std.downcast(event, DataEvent);
+			var kinds = asked == null || asked.data == null ? "" : asked.data;
+			if (kinds == hiddenKinds)
+				return;
+			hiddenKinds = kinds;
+			ctx.log("toasts hidden by another mod: " + (kinds == "" ? "none" : kinds));
+		};
+		game.eventManager.addEventListener(HIDE_EVENT, onHideListener);
+		game.eventManager.dispatchEvent(new Event(READY_EVENT));
 		showSample();
 	}
 
@@ -194,7 +221,9 @@ class Main extends Mod {
 			game.eventManager.removeEventListener("CHAT_LOG_EVENT", onChatLogListener);
 			game.eventManager.removeEventListener("FRIEND_STATUS_EVENT", onFriendListener);
 			game.eventManager.removeEventListener("FRIEND_DUNGEON_STATUS_EVENT", onDungeonListener);
+			game.eventManager.removeEventListener(HIDE_EVENT, onHideListener);
 		}
+		hiddenKinds = "";
 		if (screens != null)
 			screens.removeEventListener(Event.ADDED, onAdded);
 		for (timer in timers)
@@ -254,7 +283,7 @@ class Main extends Mod {
 	/** A friend logged in or out: the game skips one who is in your dungeon, and so does the mod. */
 	function onFriendStatus(event:Event):Void {
 		var status = Std.downcast(event, FriendStatusEvent);
-		if (status == null || hideOnline.value)
+		if (status == null || hideOnline.value || hiddenBy("friends"))
 			return;
 		var game = ctx.core.facade;
 		if (Std.isOfType(game.gameObjectManager.getReferenceFromId(status.friendId), PlayerGameObject))
@@ -323,12 +352,18 @@ class Main extends Mod {
 	}
 
 	function wanted(player:Player):Bool {
+		if (hiddenBy("joins"))
+			return false;
 		return switch (hideJoins.value) {
 			case "both": false;
 			case "friends": !player.friend;
 			case "others": player.friend;
 			default: true;
 		}
+	}
+
+	function hiddenBy(kind:String):Bool {
+		return hiddenKinds.split(",").indexOf(kind) >= 0;
 	}
 
 	// Toast size slider to scale: 0 -> 0.2, 40 -> 1 (as made), 99 -> 2.18.

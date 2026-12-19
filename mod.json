@@ -2,10 +2,10 @@
   "id": "social_toast_management",
   "name": "Social Toast Management",
   "description": "Friend online/offline and joined/left toasts where you want them, any size, for every player.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "RB7",
-  "api": "1.7",
+  "api": "1.7.1",
   "entry": "Main",
   "uses": ["extends"],
-  "drh": "20"
+  "drh": "21"
 }
